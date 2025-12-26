@@ -2,7 +2,7 @@
 import ArchItem from "@/components/ArchItem";
 import LogRow from "@/components/LogRow";
 import MetricBox from "@/components/MetricBox";
-import React, { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Virtuoso } from "react-virtuoso";
 
 export default function DataMonitor() {

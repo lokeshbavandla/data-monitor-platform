@@ -1,102 +1,120 @@
-# DataMonitor ⚡
+# DataMonitor: High-Frequency Log Dashboard
 
-**A high-performance, browser-based observability dashboard designed to handle extreme data velocity (1,000+ logs/sec) without freezing the UI.**
+**DataMonitor** is a project I built to answer one question: **"How do tools like render deployment logs or terminal logs handle thousands of updates per second without crashing the browser?"**
 
-![Project Preview](https://via.placeholder.com/800x400?text=DataMonitor+Dashboard+Preview)
-_(Replace this link with a real screenshot of your dashboard)_
+I wanted to push React to its breaking point and learn how to implement **Multi-threading** and **Shared Memory** in a real-world scenario. This dashboard simulates a high-velocity data stream (1,000+ logs/sec) and renders it at a smooth 60 FPS.
 
-## 🚀 Why I Built This
-
-I wanted to challenge the limits of what a frontend application can handle.
-
-Most React dashboards work fine with standard API calls. But when I tried to simulate a "firehose" of real-time server logs (like professional tools Datadog or New Relic), standard React state management (`useState`) caused the browser to freeze and crash. The Main Thread simply couldn't handle rendering the UI and parsing thousands of JSON objects simultaneously.
-
-I built **DataMonitor** to solve this specific engineering problem using **Multi-threading** and **Shared Memory** in the browser.
-
-## 🛠️ The Engineering Challenges
-
-### 1. The "Main Thread" Bottleneck
-
-**Problem:** Processing 1,000 incoming WebSocket messages per second on the main thread blocked the UI, making the app unresponsive (scroll lag, frozen buttons).
-**My Solution:** I offloaded the entire data ingestion and parsing logic to a **Web Worker**. This keeps the Main Thread free for UI rendering only.
-
-### 2. The Communication Overhead
-
-**Problem:** Sending data back and forth between the Worker and React using `postMessage` is slow because it clones the data.
-**My Solution:** I implemented **SharedArrayBuffer** and **Atomics**. This creates a shared block of memory that both threads can access instantly. The Worker updates the counters (Errors, Criticals, Throughput) directly in memory, and React reads them without any message-passing overhead.
-
-### 3. Rendering Thousands of DOM Nodes
-
-**Problem:** A simple `.map()` of thousands of logs destroys browser memory and frame rate.
-**My Solution:** I implemented **Windowing/Virtualization** (using `react-virtuoso`). The app only renders the ~20 logs currently visible on screen, while keeping the rest in memory.
+**🚀 Live Demo:** [Your Vercel Link]
 
 ---
 
-## ⚙️ Tech Stack
+## 🧐 The Problem I Wanted to Solve
+
+In standard React apps, we usually fetch data and `setState`. But when I tried doing this with a simulated "firehose" of 1,000 logs per second, the app became unusable:
+
+1. **UI Freezes:** The main thread was too busy parsing JSON to respond to clicks.
+2. **Memory Leaks:** Storing 50,000 logs in a standard array crashed the tab.
+3. **Scroll Lag:** Rendering thousands of `<div>` elements killed the frame rate.
+
+I built DataMonitor to learn how to bypass these limitations using **Web Workers** and **Virtualization**.
+
+---
+
+## 🛠️ Tech Stack & Tools
 
 - **Frontend:** React (Next.js), Tailwind CSS
-- **Performance:** Web Workers, SharedArrayBuffer, Atomics API
-- **Data Handling:** WebSocket, Circular Buffers
-- **UI Components:** React-Virtuoso (Virtual scrolling)
+- **Performance:** Web Workers (for off-main-thread processing)
+- **Memory:** SharedArrayBuffer & Atomics (for zero-copy data sharing)
+- **Rendering:** React-Virtuoso (Virtual Scrolling)
+- **Data Source:** Node.js WebSocket Server (Simulates a production cluster)
 
 ---
 
-## 📸 How It Works
+## 🧠 What I Built & How It Works
 
-1.  **Node.js Server:** Emits random log data at 1ms intervals (simulating a high-traffic production cluster).
-2.  **Worker Thread:** Catches the data, parses the JSON, updates the Shared Memory counters, and buffers the logs.
-3.  **Main Thread (React):**
-    - Reads `SharedArrayBuffer` every 100ms to update the Stats Bar (0 impact on performance).
-    - Receives a "batch" of logs from the worker only when necessary to update the list view.
+This project forced me to step outside the "React Comfort Zone" and interact with browser internals.
 
----
+### 1. Offloading the "Heavy Lifting"
 
-## 📦 How to Run
+**Challenge:** Parsing incoming JSON on the Main Thread blocked the UI.
 
-1.  **Clone the repository**
+**My Approach:** I moved the WebSocket connection inside a **Web Worker**. The Worker receives the raw text, parses it, and filters it. This keeps the UI thread 100% free for rendering animations and user interactions.
 
-    ```bash
-    git clone [https://github.com/yourusername/lumina-monitor.git](https://github.com/yourusername/lumina-monitor.git)
-    cd lumina-monitor
-    ```
+### 2. Exploring Shared Memory
 
-2.  **Install dependencies**
+**Challenge:** Sending data from Worker → React using `postMessage` was still too slow because it has to "clone" the data every time.
 
-    ```bash
-    npm install
-    ```
+**My Approach:** I experimented with **SharedArrayBuffer**.
 
-3.  **Start the Simulation Server**
+- I created a byte array shared between the Worker and the Main Thread.
+- The Worker updates counters (e.g., "Error Count") directly in this memory.
+- React reads these bytes instantly without waiting for a message event.
+- _Note: I used `Atomics` to ensure the threads didn't try to write to the same byte at the exact same time._
 
-    ```bash
-    node server.js
-    ```
+### 3. Handling the DOM
 
-4.  **Run the Frontend** (in a separate terminal)
+**Challenge:** Rendering a list of 10,000 logs is impossible in the DOM.
 
-    ```bash
-    npm run dev
-    ```
-
-5.  Open [http://localhost:3000](http://localhost:3000) to see the stream.
+**My Approach:** I implemented **Windowing** (Virtualization). At any given second, only the ~20 logs actually visible on the screen exist in the DOM. As you scroll, they are recycled.
 
 ---
 
-## 🔮 Future Scope & Roadmap
+## 🚀 How to Run Locally
 
-If I were to expand this into a production SaaS product, I would add:
+I’ve set this up so you can see the performance difference yourself.
 
-- **🔍 Search & Highlight:** Implementing a regex filter inside the Worker to search millions of logs instantly.
-- **📊 Data Visualization:** Adding a canvas-based Sparkline chart to visualize error spikes over time.
-- **💾 Persistence:** Using IndexedDB to store logs locally so they persist after a page refresh.
-- **🔔 Alerting System:** Triggering browser notifications when "Critical" error velocity exceeds a threshold.
+1. **Clone the Repo:**
+
+```bash
+git clone https://github.com/lokeshbavandla/data-monitor-platform.git
+
+```
+
+2. **Start the "Firehose" Server:**
+
+```bash
+cd backend
+npm install
+npm run dev
+# Starts emitting logs at localhost:8080
+
+```
+
+3. **Start the Dashboard:**
+
+```bash
+cd frontend
+npm install
+npm run dev
+# Open http://localhost:3000
+
+```
 
 ---
 
-## 👨‍💻 Author
+## 💡 Lessons Learned & "Gotchas"
 
-**[Your Name]**
-_Full Stack Developer | Performance Enthusiast_
+Building this wasn't smooth sailing. Here is what I learned the hard way:
 
-I love building web apps that are fast, responsive, and handle complex data constraints.
-[LinkedIn] | [Portfolio] | [Email]
+- **SharedArrayBuffer is strict:** You need specific HTTP headers (`Cross-Origin-Opener-Policy`) or the browser blocks it for security. I spent hours debugging why it wouldn't load!
+- **Workers are isolated:** You can't just access `window` or `document` inside a worker. I had to rethink how to structure my code to be completely event-driven.
+- **Race Conditions:** Understanding why `Atomics.add()` is necessary vs just `buffer[0]++` was a huge learning moment for me regarding thread safety.
+
+---
+
+## 🔮 Future Roadmap
+
+If I were to turn this into a real product with a team, I’d love to work on:
+
+- **Search:** Implementing a Regex search _inside_ the Worker to filter logs without blocking the UI.
+- **Persistence:** Using IndexedDB to save logs so they survive a refresh.
+- **Alerts:** Adding a browser notification trigger when "Error" rates spike.
+
+---
+
+### 📬 Connect with me
+
+I am a Full Stack Builder who loves performance challenges. I’m looking for a team where I can contribute to complex features and continue learning from senior engineers.
+
+- **LinkedIn:** http://www.linkedin.com/in/lokesh-bavandla
+- **Email:** lokeshbavandla@gmail.com
