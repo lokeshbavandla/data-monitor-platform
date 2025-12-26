@@ -4,7 +4,7 @@
 
 I wanted to push React to its breaking point and learn how to implement **Multi-threading** and **Shared Memory** in a real-world scenario. This dashboard simulates a high-velocity data stream (1,000+ logs/sec) and renders it at a smooth 60 FPS.
 
-**🚀 Live Demo:** [Your Vercel Link]
+**🚀 Live Demo:** https://data-monitor-platform.vercel.app/
 
 ---
 
